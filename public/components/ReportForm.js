@@ -8,6 +8,9 @@ function ReportForm({ report, onSubmit, onCancel }) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadedFileUrl, setUploadedFileUrl] = useState(report?.mediaUrl || '');
 
   const categories = [
     'Flood',
@@ -24,15 +27,58 @@ function ReportForm({ report, onSubmit, onCancel }) {
     });
   };
 
+  const handleFileSelect = (e) => {
+    const file = e.target.files[0];
+    setSelectedFile(file);
+  };
+
+  const uploadFile = async () => {
+    if (!selectedFile) return null;
+
+    setUploading(true);
+    try {
+      const uploadFormData = new FormData();
+      uploadFormData.append('media', selectedFile);
+
+      const response = await api.post('/upload', uploadFormData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+
+      const fileUrl = response.data.fileUrl;
+      setUploadedFileUrl(fileUrl);
+      return fileUrl;
+    } catch (error) {
+      console.error('Upload error:', error);
+      throw new Error('Failed to upload file');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
 
     try {
-      await onSubmit(formData);
+      let finalMediaUrl = formData.mediaUrl || uploadedFileUrl;
+
+      // Upload file if one is selected
+      if (selectedFile) {
+        finalMediaUrl = await uploadFile();
+      }
+
+      // Submit report with media URL
+      const reportData = {
+        ...formData,
+        mediaUrl: finalMediaUrl
+      };
+
+      await onSubmit(reportData);
     } catch (error) {
-      setError(error.response?.data?.error || 'Failed to submit report');
+      setError(error.response?.data?.error || error.message || 'Failed to submit report');
       setLoading(false);
     }
   };
@@ -134,19 +180,81 @@ function ReportForm({ report, onSubmit, onCancel }) {
 
           <div>
             <label className="block text-sm font-medium text-gray-700">
-              Media URL (Optional)
+              Media (Optional)
             </label>
-            <input
-              type="url"
-              name="mediaUrl"
-              value={formData.mediaUrl}
-              onChange={handleChange}
-              placeholder="https://example.com/image.jpg"
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-            />
-            <p className="mt-1 text-sm text-gray-500">
-              Link to photos, videos, or other media related to the incident
-            </p>
+            
+            {/* File Upload Section */}
+            <div className="mt-2">
+              <div className="flex items-center justify-center w-full">
+                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
+                  <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                    <i className="fas fa-cloud-upload-alt text-3xl text-gray-400 mb-2"></i>
+                    <p className="mb-2 text-sm text-gray-500">
+                      <span className="font-semibold">Click to upload</span> or drag and drop
+                    </p>
+                    <p className="text-xs text-gray-500">Images or videos (MAX 50MB)</p>
+                  </div>
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept="image/*,video/*"
+                    onChange={handleFileSelect}
+                  />
+                </label>
+              </div>
+              
+              {/* Selected File Display */}
+              {selectedFile && (
+                <div className="mt-2 p-3 bg-blue-50 rounded-md">
+                  <div className="flex items-center">
+                    <i className="fas fa-file text-blue-500 mr-2"></i>
+                    <span className="text-sm text-gray-700">
+                      {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
+                    </span>
+                  </div>
+                </div>
+              )}
+              
+              {/* Uploaded File Display */}
+              {uploadedFileUrl && !selectedFile && (
+                <div className="mt-2 p-3 bg-green-50 rounded-md">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center">
+                      <i className="fas fa-check-circle text-green-500 mr-2"></i>
+                      <span className="text-sm text-gray-700">Media uploaded successfully</span>
+                    </div>
+                    <a
+                      href={uploadedFileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:text-blue-500 text-sm"
+                    >
+                      <i className="fas fa-external-link-alt mr-1"></i>
+                      View
+                    </a>
+                  </div>
+                </div>
+              )}
+              
+              {/* URL Input Alternative */}
+              <div className="mt-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Or provide a media URL
+                </label>
+                <input
+                  type="url"
+                  name="mediaUrl"
+                  value={formData.mediaUrl}
+                  onChange={handleChange}
+                  placeholder="https://example.com/image.jpg"
+                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              
+              <p className="mt-2 text-sm text-gray-500">
+                Upload photos or videos of the incident, or provide a link to existing media
+              </p>
+            </div>
           </div>
 
           {error && (
@@ -172,10 +280,10 @@ function ReportForm({ report, onSubmit, onCancel }) {
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || uploading}
               className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
             >
-              {loading ? 'Submitting...' : (report ? 'Update Report' : 'Submit Report')}
+              {uploading ? 'Uploading...' : loading ? 'Submitting...' : (report ? 'Update Report' : 'Submit Report')}
             </button>
           </div>
         </form>

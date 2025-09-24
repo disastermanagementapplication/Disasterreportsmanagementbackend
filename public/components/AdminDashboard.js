@@ -176,6 +176,7 @@ function AdminDashboard() {
             className="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
           >
             <option value="reports">Reports</option>
+            <option value="map">Map View</option>
             <option value="users">Users</option>
             <option value="audit">Audit Logs</option>
           </select>
@@ -185,6 +186,7 @@ function AdminDashboard() {
             <nav className="-mb-px flex space-x-8">
               {[
                 { id: 'reports', name: 'Reports', icon: 'fas fa-clipboard-list' },
+                { id: 'map', name: 'Map View', icon: 'fas fa-map-marked-alt' },
                 { id: 'users', name: 'Users', icon: 'fas fa-users' },
                 { id: 'audit', name: 'Audit Logs', icon: 'fas fa-history' }
               ].map((tab) => (
@@ -280,6 +282,13 @@ function AdminDashboard() {
               </div>
             )}
 
+            {/* Map Tab */}
+            {activeTab === 'map' && (
+              <div>
+                <MapView reports={reports} />
+              </div>
+            )}
+
             {/* Users Tab */}
             {activeTab === 'users' && (
               <div className="bg-white shadow overflow-hidden sm:rounded-md">
@@ -296,7 +305,7 @@ function AdminDashboard() {
                             <div className="flex-shrink-0">
                               <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center">
                                 <span className="text-white text-sm font-medium">
-                                  {user.name.charAt(0).toUpperCase()}
+                                  {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                                 </span>
                               </div>
                             </div>

@@ -1,9 +1,48 @@
 const express = require('express');
 const { ObjectId } = require('mongodb');
+const { body, validationResult } = require('express-validator');
 const { auth } = require('../middleware/auth');
 const Report = require('../models/Report');
 
 const router = express.Router();
+
+// Validation middleware for reports
+const validateReport = [
+  body('title')
+    .trim()
+    .isLength({ min: 5, max: 100 })
+    .withMessage('Title must be between 5 and 100 characters'),
+  body('description')
+    .trim()
+    .isLength({ min: 10, max: 1000 })
+    .withMessage('Description must be between 10 and 1000 characters'),
+  body('category')
+    .isIn(['Flood', 'Fire', 'Accident', 'Health Emergency', 'Other'])
+    .withMessage('Category must be one of: Flood, Fire, Accident, Health Emergency, Other'),
+  body('location')
+    .trim()
+    .isLength({ min: 5, max: 200 })
+    .withMessage('Location must be between 5 and 200 characters'),
+  body('mediaUrl')
+    .optional()
+    .isURL()
+    .withMessage('Media URL must be a valid URL'),
+];
+
+// Helper function to handle validation errors
+const handleValidationErrors = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      error: 'Validation failed',
+      details: errors.array().map(error => ({
+        field: error.path,
+        message: error.msg
+      }))
+    });
+  }
+  next();
+};
 
 // Get user's reports
 router.get('/', auth, async (req, res) => {
@@ -17,7 +56,7 @@ router.get('/', auth, async (req, res) => {
 });
 
 // Create new report
-router.post('/', auth, async (req, res) => {
+router.post('/', auth, validateReport, handleValidationErrors, async (req, res) => {
   try {
     const reportData = {
       ...req.body,

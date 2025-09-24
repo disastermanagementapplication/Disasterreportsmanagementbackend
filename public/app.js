@@ -135,7 +135,7 @@ function App() {
               <div className="flex items-center space-x-2">
                 <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
                   <span className="text-white text-sm font-medium">
-                    {user.name.charAt(0).toUpperCase()}
+                    {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                   </span>
                 </div>
                 <div className="hidden md:block">
@@ -169,5 +169,6 @@ function App() {
   );
 }
 
-// Render the app
-ReactDOM.render(<App />, document.getElementById('root'));
+// Render the app with React 18 API
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
